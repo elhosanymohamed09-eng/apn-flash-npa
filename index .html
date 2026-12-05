@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظومة إدارة وتسجيل فلاشات APN - هيئة النيابة الإدارية</title>
+    <style>
+        :root {
+            --primary: #1a365d;
+            --primary-light: #2b6cb0;
+            --accent: #d69e2e;
+            --bg: #f4f7f9;
+            --card-bg: #ffffff;
+            --text: #2d3748;
+            --text-muted: #718096;
+            --border: #e2e8f0;
+            --success: #2f855a;
+            --danger: #c53030;
+            --warning: #b7791f;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 0; line-height: 1.6; }
+
+        /* شاشة تسجيل الدخول */
+        #loginOverlay {
+            position: fixed; inset: 0;
+            background: linear-gradient(135deg, var(--primary) 0%, #0f2544 100%);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 9999; padding: 1rem;
+        }
+        .login-box {
+            background: #fff; width: 100%; max-width: 400px;
+            padding: 2rem; border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+            border-top: 5px solid var(--accent);
+        }
+        .login-box h2 { margin: 0 0 0.4rem; color: var(--primary); font-size: 1.35rem; text-align: center; }
+        .login-box p { margin: 0 0 1.5rem; color: var(--text-muted); font-size: 0.88rem; text-align: center; }
+
+        #appWrapper { display: none; }
+
+        header {
+            background: linear-gradient(135deg, var(--primary) 0%, #0f2544 100%);
+            color: white; padding: 1.5rem 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-bottom: 4px solid var(--accent);
+        }
+        .header-content {
+            max-width: 1200px; margin: 0 auto;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 1rem;
+        }
+        .header-title h1 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+        .header-title p { margin: 0.25rem 0 0; font-size: 0.9rem; color: #cbd5e0; }
+        .sync-status {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            font-size: 0.8rem; background: rgba(255,255,255,0.12);
+            padding: 0.25rem 0.7rem; border-radius: 20px; margin-top: 0.4rem;
+        }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #48bb78; display: inline-block; }
+
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1.5rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+        .stat-card {
+            background: var(--card-bg); padding: 1.25rem; border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-right: 5px solid var(--primary);
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .stat-card.gold { border-right-color: var(--accent); }
+        .stat-card.green { border-right-color: var(--success); }
+        .stat-card.blue { border-right-color: var(--primary-light); }
+        .stat-label { font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }
+        .stat-value { font-size: 2.2rem; font-weight: 800; color: var(--primary); margin-top: 0.5rem; }
+
+        .main-grid { display: grid; grid-template-columns: 360px 1fr; gap: 1.5rem; align-items: start; }
+        @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+        .card {
+            background: var(--card-bg); border-radius: 10px; padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid var(--border);
+        }
+        .card-header {
+            font-size: 1.15rem; font-weight: 700; color: var(--primary);
+            margin-bottom: 1.25rem; padding-bottom: 0.75rem; border-bottom: 2px solid var(--bg);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text); }
+        input, select, textarea {
+            width: 100%; padding: 0.6rem 0.75rem; border: 1px solid #cbd5e0;
+            border-radius: 6px; font-size: 0.95rem; transition: border-color 0.2s; background: #fff;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: var(--primary-light);
+            box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.15);
+        }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+            padding: 0.65rem 1.1rem; border: none; border-radius: 6px;
+            font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-primary { background-color: var(--primary); color: white; width: 100%; }
+        .btn-primary:hover { background-color: #122847; }
+        .btn-success { background-color: var(--success); color: white; }
+        .btn-success:hover { background-color: #276749; }
+        .btn-outline { background-color: transparent; border: 1px solid #cbd5e0; color: var(--text); }
+        .btn-outline:hover { background-color: rgba(255,255,255,0.12); }
+        .btn-danger-sm {
+            background-color: #fff5f5; color: var(--danger); border: 1px solid #feb2b2;
+            padding: 0.3rem 0.6rem; font-size: 0.8rem; border-radius: 4px; cursor: pointer;
+        }
+        .btn-danger-sm:hover { background-color: var(--danger); color: white; }
+
+        .toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+        .toolbar input { flex: 2; min-width: 200px; }
+        .toolbar select { flex: 1; min-width: 150px; }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th {
+            background-color: #edf2f7; color: var(--primary); font-weight: 700;
+            text-align: right; padding: 0.75rem; border-bottom: 2px solid #cbd5e0; white-space: nowrap;
+        }
+        td { padding: 0.75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        tr:hover { background-color: #f8fafc; }
+
+        .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+        .badge-active { background: #c6f6d5; color: #22543d; }
+        .badge-spare { background: #bee3f8; color: #2a4365; }
+        .badge-broken { background: #fed7d7; color: #742a2a; }
+
+        .gov-summary { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+        .gov-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+        .gov-chip {
+            background: #edf2f7; border: 1px solid #cbd5e0; padding: 0.3rem 0.75rem;
+            border-radius: 20px; font-size: 0.82rem; font-weight: 600; color: var(--primary); cursor: pointer;
+        }
+        .gov-chip:hover { background: var(--primary); color: white; }
+        .gov-chip span {
+            background: var(--accent); color: #1a202c; padding: 0.1rem 0.45rem;
+            border-radius: 10px; margin-right: 0.35rem; font-weight: 800;
+        }
+
+        .alert { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem; font-weight: 600; display: none; }
+        .alert-error { background: #fff5f5; color: var(--danger); border: 1px solid #feb2b2; }
+        .alert-success { background: #f0fff4; color: var(--success); border: 1px solid #9ae6b4; }
+        .backup-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+        .note-warn { color: var(--danger); font-size: 0.78rem; font-weight: 600; margin-top: 2px; }
+
+        /* نافذة إدارة المستخدمين */
+        .modal-backdrop {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+            display: none; align-items: center; justify-content: center;
+            z-index: 9000; padding: 1rem;
+        }
+        .modal-card {
+            background: #fff; width: 100%; max-width: 650px; max-height: 90vh;
+            overflow-y: auto; border-radius: 10px; padding: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+<!-- شاشة الدخول -->
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2>منظومة فلاشات APN</h2>
+        <p>هيئة النيابة الإدارية — تسجيل الدخول</p>
+        <div id="loginAlert" class="alert alert-error"></div>
+        <form onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label for="loginUser">اسم المستخدم</label>
+                <input type="text" id="loginUser" required autocomplete="username" placeholder="أدخل اسم المستخدم">
+            </div>
+            <div class="form-group">
+                <label for="loginPass">كلمة المرور</label>
+                <input type="password" id="loginPass" required autocomplete="current-password" placeholder="أدخل كلمة المرور">
+            </div>
+            <button type="submit" class="btn btn-primary">دخول إلى المنظومة</button>
+        </form>
+    </div>
+</div>
+
+<!-- المنظومة الرئيسية -->
+<div id="appWrapper">
+    <header>
+        <div class="header-content">
+            <div class="header-title">
+                <h1>منظومة حصر ومتابعة فلاشات APN</h1>
+                <p>هيئة النيابة الإدارية — إدارة التحول الرقمي (الفروع والمكاتب الفنية)</p>
+                <div class="sync-status">
+                    <span class="dot" id="syncDot"></span>
+                    <span id="syncText">متصل بقاعدة البيانات السحابية</span>
+                    <span id="currentUserBadge" style="margin-right: 0.5rem; color: #f6e05e; font-weight: 700;"></span>
+                </div>
+            </div>
+            <div class="backup-actions">
+                <button id="usersBtn" class="btn btn-outline" style="display:none; color:#f6e05e; border-color:#f6e05e;" onclick="openUsersModal()">👤 إدارة المستخدمين</button>
+                <button class="btn btn-success" onclick="exportToCSV()">📥 تصدير Excel</button>
+                <button class="btn btn-outline" style="color:white; border-color:rgba(255,255,255,0.4);" onclick="exportJSON()">💾 نسخة احتياطية</button>
+                <label class="btn btn-outline" style="color:white; border-color:rgba(255,255,255,0.4); margin:0; cursor:pointer;">
+                    📂 استرجاع
+                    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+                </label>
+                <button class="btn btn-outline" style="color:#feb2b2; border-color:#feb2b2;" onclick="logout()">خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="stats-grid">
+            <div class="stat-card gold">
+                <span class="stat-label">إجمالي الفلاشات المسجلة</span>
+                <div class="stat-value" id="totalCount">0</div>
+            </div>
+            <div class="stat-card green">
+                <span class="stat-label">فلاشات تعمل بالخدمة</span>
+                <div class="stat-value" id="activeCount">0</div>
+            </div>
+            <div class="stat-card blue">
+                <span class="stat-label">عدد المحافظات المغطاة</span>
+                <div class="stat-value" id="govCount">0</div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">فلاشات احتياطي / صيانة</span>
+                <div class="stat-value" id="otherCount">0</div>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <div class="card">
+                <div class="card-header">➕ إضافة فلاشة APN جديدة</div>
+                <div id="alertBox" class="alert"></div>
+
+                <form id="flashForm" onsubmit="addFlash(event)">
+                    <div class="form-group">
+                        <label for="governorate">المحافظة *</label>
+                        <select id="governorate" required>
+                            <option value="">-- اختر المحافظة --</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="unitType">نوع الجهة / المقر *</label>
+                        <select id="unitType" required onchange="autoFillUnitName()">
+                            <option value="فرع دعوي">فرع دعوي</option>
+                            <option value="مكتب فني">مكتب فني</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="unitName">اسم المقر بالتفصيل *</label>
+                        <input type="text" id="unitName" placeholder="مثال: فرع دعوى بنها / مكتب فني بنها" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="serial">السيريال نمبر (Serial Number) *</label>
+                        <input type="text" id="serial" placeholder="أدخل السيريال الخاص بالفلاشة" required style="direction: ltr; text-align: left; font-family: monospace; font-weight: bold;">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="simNumber">رقم الشريحة / الخط (اختياري)</label>
+                        <input type="text" id="simNumber" placeholder="01xxxxxxxxx" style="direction: ltr; text-align: left;">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="recipient">اسم المستلم / المسؤول</label>
+                        <input type="text" id="recipient" placeholder="اسم الموظف أو العضو المستلم">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="status">حالة الفلاشة</label>
+                        <select id="status">
+                            <option value="شغالة">شغالة بالخدمة</option>
+                            <option value="احتياطي">احتياطي</option>
+                            <option value="صيانة / معطلة">صيانة / معطلة</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="notes">ملاحظات إضافية</label>
+                        <textarea id="notes" rows="2" placeholder="أي تفاصيل إضافية..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">حفظ وإضافة للعداد</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span>📋 سجل الفلاشات الموزعة</span>
+                    <span style="font-size: 0.85rem; color: var(--text-muted);" id="filteredLabel">عرض الكل</span>
+                </div>
+
+                <div class="toolbar">
+                    <input type="text" id="searchInput" placeholder="🔍 ابحث بالسيريال، اسم المقر، المستلم، أو رقم الشريحة..." oninput="renderTable()">
+                    <select id="filterGov" onchange="renderTable()">
+                        <option value="">كل المحافظات</option>
+                    </select>
+                    <select id="filterType" onchange="renderTable()">
+                        <option value="">كل الجهات</option>
+                        <option value="فرع دعوي">فرع دعوي</option>
+                        <option value="مكتب فني">مكتب فني</option>
+                    </select>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>م</th>
+                                <th>المحافظة</th>
+                                <th>الجهة والمقر</th>
+                                <th>السيريال نمبر</th>
+                                <th>رقم الشريحة</th>
+                                <th>المستلم</th>
+                                <th>الحالة</th>
+                                <th>إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="gov-summary">
+                    <strong style="font-size: 0.9rem; color: var(--primary);">📊 توزيع الفلاشات حسب المحافظة (اضغط للفلترة):</strong>
+                    <div class="gov-chips" id="govChips"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- مودال إدارة المستخدمين للأدمن -->
+<div id="usersModal" class="modal-backdrop">
+    <div class="modal-card">
+        <div class="card-header">
+            <span>👤 إدارة المستخدمين والصلاحيات</span>
+            <button class="btn btn-outline" style="padding:0.25rem 0.6rem;" onclick="closeUsersModal()">✕</button>
+        </div>
+        <div id="userAlert" class="alert"></div>
+        <form onsubmit="createUser(event)" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:0.75rem; margin-bottom:1.25rem;">
+            <div>
+                <label>اسم المستخدم</label>
+                <input type="text" id="newUsername" required placeholder="مثال: ahmed">
+            </div>
+            <div>
+                <label>كلمة المرور</label>
+                <input type="password" id="newPassword" required placeholder="كلمة المرور">
+            </div>
+            <div>
+                <label>الصلاحية</label>
+                <select id="newRole">
+                    <option value="user">مستخدم عادي (إضافة ومتابعة)</option>
+                    <option value="admin">أدمن (تحكم كامل ومستخدمين)</option>
+                </select>
+            </div>
+            <div style="display:flex; align-items:end;">
+                <button type="submit" class="btn btn-success" style="width:100%;">+ إضافة يوزر</button>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>اسم المستخدم</th>
+                        <th>الصلاحية</th>
+                        <th>إجراء</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DB_URL = "https://apa-npa-default-rtdb.firebaseio.com";
+    const SESSION_KEY = "npa_apn_session_v1";
+
+    const governorates = [
+        "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الدقهلية", "الشرقية",
+        "المنوفية", "الغربية", "كفر الشيخ", "البحيرة", "دمياط", "بورسعيد",
+        "الإسماعيلية", "السويس", "شمال سيناء", "جنوب سيناء", "مطروح",
+        "الفيوم", "بني سويف", "المنيا", "أسيوط", "سوهاج", "قنا",
+        "الأقصر", "أسوان", "البحر الأحمر", "الوادي الجديد"
+    ];
+
+    const initialRecords = [
+        {"id": 1700000000001, "governorate": "القليوبية", "unitType": "فرع دعوي", "unitName": "فرع دعوي القليوبية", "serial": "320144419390", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000002, "governorate": "القليوبية", "unitType": "فرع دعوي", "unitName": "فرع دعوي القليوبية", "serial": "320144419545", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000003, "governorate": "القليوبية", "unitType": "مكتب فني", "unitName": "مكتب فني القليوبية", "serial": "320144419535", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000004, "governorate": "القليوبية", "unitType": "مكتب فني", "unitName": "مكتب فني القليوبية", "serial": "320144419643", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000005, "governorate": "المنوفية", "unitType": "فرع دعوي", "unitName": "فرع دعوي المنوفية", "serial": "320244411591", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000006, "governorate": "المنوفية", "unitType": "فرع دعوي", "unitName": "فرع دعوي المنوفية", "serial": "320344443576", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000007, "governorate": "المنوفية", "unitType": "مكتب فني", "unitName": "مكتب فني المنوفية", "serial": "320244411589", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000008, "governorate": "المنوفية", "unitType": "مكتب فني", "unitName": "مكتب فني المنوفية", "serial": "320344443616", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000009, "governorate": "الشرقية", "unitType": "فرع دعوي", "unitName": "فرع دعوي الشرقية", "serial": "320244411218", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000010, "governorate": "الشرقية", "unitType": "فرع دعوي", "unitName": "فرع دعوي الشرقية", "serial": "320344443620", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000011, "governorate": "الشرقية", "unitType": "مكتب فني", "unitName": "مكتب فني الشرقية", "serial": "320144419390", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "تنبيه: سيريال مكرر مع فرع دعوي القليوبية في الكشف الأصلي", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000012, "governorate": "الشرقية", "unitType": "مكتب فني", "unitName": "مكتب فني الشرقية", "serial": "320244410764", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000013, "governorate": "الشرقية", "unitType": "مكتب فني", "unitName": "مكتب فني الشرقية", "serial": "320244411683", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000014, "governorate": "بني سويف", "unitType": "فرع دعوي", "unitName": "فرع دعوي بني سويف", "serial": "320344426613", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000015, "governorate": "بني سويف", "unitType": "مكتب فني", "unitName": "مكتب فني بني سويف", "serial": "320344443604", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000016, "governorate": "بني سويف", "unitType": "مكتب فني", "unitName": "مكتب فني بني سويف", "serial": "320344443612", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000017, "governorate": "المنيا", "unitType": "فرع دعوي", "unitName": "فرع دعوي المنيا", "serial": "320244410796", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000018, "governorate": "المنيا", "unitType": "فرع دعوي", "unitName": "فرع دعوي المنيا", "serial": "320244411594", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000019, "governorate": "المنيا", "unitType": "مكتب فني", "unitName": "مكتب فني المنيا", "serial": "320244411731", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000020, "governorate": "المنيا", "unitType": "مكتب فني", "unitName": "مكتب فني المنيا", "serial": "320344443654", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000021, "governorate": "أسيوط", "unitType": "فرع دعوي", "unitName": "فرع دعوي أسيوط", "serial": "3202244411590", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000022, "governorate": "أسيوط", "unitType": "فرع دعوي", "unitName": "فرع دعوي أسيوط", "serial": "320344428557", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000023, "governorate": "أسيوط", "unitType": "مكتب فني", "unitName": "مكتب فني أسيوط", "serial": "320244411696", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"},
+        {"id": 1700000000024, "governorate": "أسيوط", "unitType": "مكتب فني", "unitName": "مكتب فني أسيوط", "serial": "320344443608", "simNumber": "", "recipient": "", "status": "شغالة", "notes": "", "dateAdded": "٢٠٢٦/١٢/٥"}
+    ];
+
+    const defaultUsers = [
+        { username: "admin", password: btoa(unescape(encodeURIComponent("NPA@2026"))), role: "admin" }
+    ];
+
+    let records = [];
+    let users = [];
+    let currentUser = null;
+
+    async function dbGet(path) {
+        const res = await fetch(`${DB_URL}/${path}.json`);
+        if (!res.ok) throw new Error("DB error");
+        return await res.json();
+    }
+
+    async function dbPut(path, data) {
+        const res = await fetch(`${DB_URL}/${path}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error("DB write error");
+        return await res.json();
+    }
+
+    async function ensureUsersInitialized() {
+        const remoteUsers = await dbGet("users");
+        if (!remoteUsers) {
+            await dbPut("users", defaultUsers);
+            users = [...defaultUsers];
+        } else {
+            users = Array.isArray(remoteUsers) ? remoteUsers.filter(Boolean) : Object.values(remoteUsers);
+        }
+    }
+
+    async function ensureRecordsInitialized() {
+        const remoteRecords = await dbGet("records");
+        if (!remoteRecords) {
+            await dbPut("records", initialRecords);
+            records = [...initialRecords];
+        } else {
+            records = Array.isArray(remoteRecords) ? remoteRecords.filter(Boolean) : Object.values(remoteRecords);
+        }
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        const u = document.getElementById("loginUser").value.trim();
+        const p = document.getElementById("loginPass").value;
+        const alertBox = document.getElementById("loginAlert");
+        alertBox.style.display = "none";
+
+        try {
+            await ensureUsersInitialized();
+            const encodedPass = btoa(unescape(encodeURIComponent(p)));
+            const found = users.find(item => item.username === u && item.password === encodedPass);
+            if (!found) {
+                alertBox.textContent = "اسم المستخدم أو كلمة المرور غير صحيحة.";
+                alertBox.style.display = "block";
+                return;
+            }
+            currentUser = { username: found.username, role: found.role };
+            localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+            enterApp();
+        } catch (err) {
+            alertBox.textContent = "تعذر الاتصال بقاعدة البيانات. تأكد من الإنترنت وقواعد Rules في Firebase.";
+            alertBox.style.display = "block";
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem(SESSION_KEY);
+        currentUser = null;
+        document.getElementById("appWrapper").style.display = "none";
+        document.getElementById("loginOverlay").style.display = "flex";
+    }
+
+    async function enterApp() {
+        document.getElementById("loginOverlay").style.display = "none";
+        document.getElementById("appWrapper").style.display = "block";
+        document.getElementById("currentUserBadge").textContent = `(${currentUser.username} - ${currentUser.role === "admin" ? "أدمن" : "مستخدم"})`;
+        document.getElementById("usersBtn").style.display = currentUser.role === "admin" ? "inline-flex" : "none";
+
+        try {
+            await ensureRecordsInitialized();
+            document.getElementById("syncDot").style.background = "#48bb78";
+            document.getElementById("syncText").textContent = "متصل بقاعدة البيانات السحابية (تزامن مباشر)";
+            updateDashboard();
+            renderTable();
+            setInterval(async () => {
+                try {
+                    const fresh = await dbGet("records");
+                    if (fresh) {
+                        const arr = Array.isArray(fresh) ? fresh.filter(Boolean) : Object.values(fresh);
+                        if (JSON.stringify(arr) !== JSON.stringify(records)) {
+                            records = arr;
+                            updateDashboard();
+                            renderTable();
+                        }
+                    }
+                } catch (_) {}
+            }, 4000);
+        } catch (err) {
+            document.getElementById("syncDot").style.background = "#f56565";
+            document.getElementById("syncText").textContent = "خطأ في الاتصال بقاعدة البيانات";
+        }
+    }
+
+    function initGovernorates() {
+        const govSelect = document.getElementById("governorate");
+        const filterSelect = document.getElementById("filterGov");
+        governorates.forEach(gov => {
+            govSelect.add(new Option(gov, gov));
+            filterSelect.add(new Option(gov, gov));
+        });
+    }
+
+    function autoFillUnitName() {
+        const type = document.getElementById("unitType").value;
+        const nameInput = document.getElementById("unitName");
+        if (!nameInput.value.trim()) {
+            if (type === "فرع دعوي") nameInput.placeholder = "مثال: فرع دعوى بنها";
+            else if (type === "مكتب فني") nameInput.placeholder = "مثال: مكتب فني بنها";
+        }
+    }
+
+    function showAlert(msg, type) {
+        const box = document.getElementById("alertBox");
+        box.textContent = msg;
+        box.className = "alert " + (type === "error" ? "alert-error" : "alert-success");
+        box.style.display = "block";
+        setTimeout(() => { box.style.display = "none"; }, 4000);
+    }
+
+    async function addFlash(e) {
+        e.preventDefault();
+        const governorate = document.getElementById("governorate").value.trim();
+        const unitType = document.getElementById("unitType").value.trim();
+        const unitName = document.getElementById("unitName").value.trim();
+        const serial = document.getElementById("serial").value.trim();
+        const simNumber = document.getElementById("simNumber").value.trim();
+        const recipient = document.getElementById("recipient").value.trim();
+        const status = document.getElementById("status").value;
+        const notes = document.getElementById("notes").value.trim();
+
+        const isDuplicate = records.some(r => r.serial.toLowerCase() === serial.toLowerCase());
+        if (isDuplicate) {
+            showAlert("تنبيه: هذا السيريال (" + serial + ") مسجل بالفعل في النظام.", "error");
+            return;
+        }
+
+        const newRecord = {
+            id: Date.now(),
+            governorate, unitType, unitName, serial, simNumber, recipient, status, notes,
+            addedBy: currentUser ? currentUser.username : "",
+            dateAdded: new Date().toLocaleDateString("ar-EG")
+        };
+
+        records.unshift(newRecord);
+        await dbPut("records", records);
+        updateDashboard();
+        renderTable();
+
+        document.getElementById("serial").value = "";
+        document.getElementById("simNumber").value = "";
+        document.getElementById("notes").value = "";
+        document.getElementById("serial").focus();
+
+        showAlert("تم تسجيل الفلاشة ومزامنتها مع قاعدة البيانات.", "success");
+    }
+
+    async function deleteRecord(id) {
+        if (!currentUser || currentUser.role !== "admin") {
+            alert("حذف السجلات متاح للأدمن فقط.");
+            return;
+        }
+        if (confirm("هل أنت متأكد من حذف هذه الفلاشة من السجل؟")) {
+            records = records.filter(r => r.id !== id);
+            await dbPut("records", records);
+            updateDashboard();
+            renderTable();
+        }
+    }
+
+    function updateDashboard() {
+        document.getElementById("totalCount").textContent = records.length;
+        const active = records.filter(r => r.status === "شغالة").length;
+        document.getElementById("activeCount").textContent = active;
+        document.getElementById("otherCount").textContent = records.length - active;
+
+        const govCounts = {};
+        records.forEach(r => { govCounts[r.governorate] = (govCounts[r.governorate] || 0) + 1; });
+        document.getElementById("govCount").textContent = Object.keys(govCounts).length;
+
+        const chipsContainer = document.getElementById("govChips");
+        chipsContainer.innerHTML = "";
+
+        const allChip = document.createElement("div");
+        allChip.className = "gov-chip";
+        allChip.innerHTML = `الكل <span>${records.length}</span>`;
+        allChip.onclick = () => { document.getElementById("filterGov").value = ""; renderTable(); };
+        chipsContainer.appendChild(allChip);
+
+        Object.entries(govCounts)
+            .sort((a, b) => b[1] - a[1])
+            .forEach(([gov, count]) => {
+                const chip = document.createElement("div");
+                chip.className = "gov-chip";
+                chip.innerHTML = `${gov} <span>${count}</span>`;
+                chip.onclick = () => { document.getElementById("filterGov").value = gov; renderTable(); };
+                chipsContainer.appendChild(chip);
+            });
+    }
+
+    function renderTable() {
+        const search = document.getElementById("searchInput").value.toLowerCase().trim();
+        const filterGov = document.getElementById("filterGov").value;
+        const filterType = document.getElementById("filterType").value;
+
+        const filtered = records.filter(r => {
+            const matchesGov = !filterGov || r.governorate === filterGov;
+            const matchesType = !filterType || r.unitType === filterType;
+            const matchesSearch = !search ||
+                r.serial.toLowerCase().includes(search) ||
+                r.unitName.toLowerCase().includes(search) ||
+                r.governorate.toLowerCase().includes(search) ||
+                (r.recipient && r.recipient.toLowerCase().includes(search)) ||
+                (r.simNumber && r.simNumber.includes(search));
+            return matchesGov && matchesType && matchesSearch;
+        });
+
+        document.getElementById("filteredLabel").textContent = `معروض: ${filtered.length} من ${records.length}`;
+        const tbody = document.getElementById("tableBody");
+        tbody.innerHTML = "";
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 2rem; color: var(--text-muted);">لا توجد بيانات مطابقة للبحث.</td></tr>`;
+            return;
+        }
+
+        const isAdmin = currentUser && currentUser.role === "admin";
+        filtered.forEach((r, index) => {
+            let badgeClass = "badge-active";
+            if (r.status === "احتياطي") badgeClass = "badge-spare";
+            else if (r.status.includes("صيانة")) badgeClass = "badge-broken";
+            const noteHtml = r.notes ? `<div class="note-warn">${r.notes}</div>` : "";
+            const actionHtml = isAdmin
+                ? `<button class="btn-danger-sm" onclick="deleteRecord(${r.id})">حذف</button>`
+                : `<span style="font-size:0.78rem; color:var(--text-muted);">—</span>`;
+
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${index + 1}</td>
+                <td><strong>${r.governorate}</strong></td>
+                <td>
+                    <div style="font-weight:700; color:var(--primary);">${r.unitName}</div>
+                    <div style="font-size:0.78rem; color:var(--text-muted);">${r.unitType}</div>
+                    ${noteHtml}
+                </td>
+                <td style="font-family:monospace; font-weight:bold; font-size:0.95rem; direction:ltr; text-align:right;">${r.serial}</td>
+                <td style="direction:ltr; text-align:right;">${r.simNumber || "-"}</td>
+                <td>${r.recipient || "-"}</td>
+                <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                <td>${actionHtml}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function openUsersModal() {
+        if (!currentUser || currentUser.role !== "admin") return;
+        await ensureUsersInitialized();
+        renderUsersTable();
+        document.getElementById("usersModal").style.display = "flex";
+    }
+
+    function closeUsersModal() {
+        document.getElementById("usersModal").style.display = "none";
+    }
+
+    function renderUsersTable() {
+        const tbody = document.getElementById("usersTableBody");
+        tbody.innerHTML = "";
+        users.forEach(u => {
+            const canDelete = u.username !== "admin";
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td><strong>${u.username}</strong></td>
+                <td>${u.role === "admin" ? "أدمن" : "مستخدم عادي"}</td>
+                <td>${canDelete ? `<button class="btn-danger-sm" onclick="deleteUser('${u.username}')">حذف</button>` : "حساب رئيسي"}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function createUser(e) {
+        e.preventDefault();
+        const username = document.getElementById("newUsername").value.trim();
+        const password = document.getElementById("newPassword").value;
+        const role = document.getElementById("newRole").value;
+        const alertBox = document.getElementById("userAlert");
+        alertBox.style.display = "none";
+
+        if (users.some(u => u.username === username)) {
+            alertBox.textContent = "اسم المستخدم موجود بالفعل.";
+            alertBox.className = "alert alert-error";
+            alertBox.style.display = "block";
+            return;
+        }
+
+        users.push({ username, password: btoa(unescape(encodeURIComponent(password))), role });
+        await dbPut("users", users);
+        document.getElementById("newUsername").value = "";
+        document.getElementById("newPassword").value = "";
+        renderUsersTable();
+        alertBox.textContent = "تم إنشاء المستخدم بنجاح.";
+        alertBox.className = "alert alert-success";
+        alertBox.style.display = "block";
+    }
+
+    async function deleteUser(username) {
+        if (username === "admin") return;
+        if (confirm(`حذف المستخدم ${username}؟`)) {
+            users = users.filter(u => u.username !== username);
+            await dbPut("users", users);
+            renderUsersTable();
+        }
+    }
+
+    function exportToCSV() {
+        if (records.length === 0) { alert("لا توجد بيانات لتصديرها."); return; }
+        const headers = ["م", "المحافظة", "نوع الجهة", "اسم المقر", "السيريال نمبر", "رقم الشريحة", "المستلم", "الحالة", "تاريخ الإضافة", "ملاحظات"];
+        const rows = records.map((r, i) => [
+            i + 1, r.governorate, r.unitType, r.unitName,
+            `"${r.serial}"`, `"${r.simNumber || ""}"`, r.recipient || "", r.status, r.dateAdded, r.notes || ""
+        ]);
+        const csvContent = "\uFEFF" + headers.join(",") + "\n" + rows.map(e => e.join(",")).join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `حصر_فلاشات_APN_${new Date().toISOString().slice(0,10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function exportJSON() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(records, null, 2));
+        const a = document.createElement("a");
+        a.href = dataStr;
+        a.download = `نسخة_احتياطية_APN_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    async function importJSON(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (Array.isArray(imported)) {
+                    records = imported;
+                    await dbPut("records", records);
+                    updateDashboard();
+                    renderTable();
+                    showAlert("تم استرجاع النسخة وتحديث قاعدة البيانات.", "success");
+                }
+            } catch (_) { alert("ملف النسخة الاحتياطية غير صالح."); }
+        };
+        reader.readAsText(file);
+    }
+
+    initGovernorates();
+    const savedSession = localStorage.getItem(SESSION_KEY);
+    if (savedSession) {
+        try {
+            currentUser = JSON.parse(savedSession);
+            if (currentUser && currentUser.username) enterApp();
+        } catch (_) {}
+    }
+</script>
+</body>
+</html>
